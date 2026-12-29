@@ -1,0 +1,13 @@
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:javaPreCompileDebug
+> Task :app:checkDebugDuplicateClasses
+--
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:processDebugMainManifest' (registered by plugin 'com.android.internal.application').
+> Manifest merger failed with multiple errors, see logs
+
+* Try:
+> Run with --stacktrace option to get the stack trace.

@@ -1,0 +1,44 @@
+Reusing configuration cache.
+> Task :app:preBuild UP-TO-DATE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:clean
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDebug FROM-CACHE
+> Task :app:generateDebugResources FROM-CACHE
+> Task :app:desugarDebugFileDependencies FROM-CACHE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug FROM-CACHE
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugGlobalSynthetics FROM-CACHE
+> Task :app:validateSigningDebug
+> Task :app:processDebugNavigationResources FROM-CACHE
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:writeDebugAppMetadata
+> Task :app:mergeDebugAssets
+> Task :app:compileDebugNavigationResources FROM-CACHE
+> Task :app:mergeDebugJniLibFolders
+> Task :app:compressDebugAssets FROM-CACHE
+> Task :app:packageDebugResources FROM-CACHE
+> Task :app:parseDebugLocalResources FROM-CACHE
+> Task :app:generateDebugRFile FROM-CACHE
+> Task :app:mergeDebugNativeLibs
+> Task :app:checkDebugAarMetadata
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:checkDebugDuplicateClasses
+
+> Task :app:processDebugMainManifest FAILED
+
+See https://developer.android.com/r/studio-ui/build/manifest-merger for more information about the manifest merger.
+
+
+> Task :app:mergeLibDexDebug FROM-CACHE
+> Task :app:mergeDebugResources FROM-CACHE
+> Task :app:mergeExtDexDebug FROM-CACHE
+
+> Task :app:compileDebugKotlin FAILED
+28 actionable tasks: 14 executed, 14 from cache
+Configuration cache entry reused.
