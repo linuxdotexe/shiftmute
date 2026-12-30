@@ -1,6 +1,7 @@
 package com.sainivasmangu.shiftmute
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -11,8 +12,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,23 +28,40 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -55,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -93,17 +116,23 @@ class MainActivity : ComponentActivity() {
             }
 
             MaterialTheme(colorScheme = colorScheme) {
-                ShiftMuteApp(scheduleStore = scheduleStore)
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    ShiftMuteApp(scheduleStore = scheduleStore)
+                }
             }
         }
     }
 }
 
 private enum class AppTab(val icon: ImageVector, val label: String) {
-    HOME(Icons.Default.Home, "Home"),
-    HISTORY(Icons.Default.Notifications, "History")
+    HOME(Icons.Default.Home, "Schedule"),
+    HISTORY(Icons.Default.Notifications, "Muted Log")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShiftMuteApp(scheduleStore: ScheduleDataStore) {
     val context = LocalContext.current
@@ -145,8 +174,32 @@ private fun ShiftMuteApp(scheduleStore: ScheduleDataStore) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = {
+                    Text(
+                        text = if (selectedTabIndex == 0) "ShiftMute" else "Muted Activity",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                actions = {
+                    IconButton(onClick = { refreshAll() }) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh"
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                )
+            )
+        },
         bottomBar = {
-            NavigationBar {
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
                 tabs.forEachIndexed { index, tab ->
                     NavigationBarItem(
                         selected = selectedTabIndex == index,
@@ -156,7 +209,8 @@ private fun ShiftMuteApp(scheduleStore: ScheduleDataStore) {
                                 logs = loadMutedLogs(context)
                             }
                         },
-                        icon = { Icon(imageVector = tab.icon, contentDescription = tab.label) }
+                        icon = { Icon(imageVector = tab.icon, contentDescription = tab.label) },
+                        label = { Text(tab.label) }
                     )
                 }
             }
@@ -169,12 +223,8 @@ private fun ShiftMuteApp(scheduleStore: ScheduleDataStore) {
                 evaluation = evaluation,
                 listenerEnabled = listenerEnabled,
                 targetApps = targetApps,
-                onSelectShift = { shift ->
-                    scheduleStore.setCurrentShift(shift)
-                },
-                onToggleMaster = { enabled ->
-                    scheduleStore.setMasterEnabled(enabled)
-                },
+                onSelectShift = { shift -> scheduleStore.setCurrentShift(shift) },
+                onToggleMaster = { enabled -> scheduleStore.setMasterEnabled(enabled) },
                 onToggleCompOff = { active ->
                     if (active) {
                         scheduleStore.setCompOffWindow(null, null)
@@ -234,30 +284,73 @@ private fun HomeTab(
     onRequestPostNotifications: () -> Unit,
     onTestSaturdayReminder: () -> Unit
 ) {
+    val isMuted = evaluation.state == NotificationState.MUTED
     val compOffActive = state.hasActiveCompOff()
+
+    val heroContainerColor by animateColorAsState(
+        targetValue = when {
+            !state.isMasterEnabled -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isMuted -> MaterialTheme.colorScheme.errorContainer
+            else -> MaterialTheme.colorScheme.primaryContainer
+        },
+        animationSpec = tween(durationMillis = 300),
+        label = "heroContainerColor"
+    )
+    val heroContentColor by animateColorAsState(
+        targetValue = when {
+            !state.isMasterEnabled -> MaterialTheme.colorScheme.onSurface
+            isMuted -> MaterialTheme.colorScheme.onErrorContainer
+            else -> MaterialTheme.colorScheme.onPrimaryContainer
+        },
+        animationSpec = tween(durationMillis = 300),
+        label = "heroContentColor"
+    )
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // 1. Hero Status Card
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = heroContainerColor,
+                    contentColor = heroContentColor
+                )
+            ) {
+                Column(modifier = Modifier.padding(24.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.Top
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = heroContentColor.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = if (!state.isMasterEnabled) "PAUSED" else if (isMuted) "MUTING ACTIVE" else "ON SHIFT",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = heroContentColor,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = if (evaluation.state == NotificationState.MUTED) "MUTED" else "ALLOWED",
-                                style = MaterialTheme.typography.headlineSmall,
+                                text = if (isMuted) "Notifications Muted" else "Notifications Allowed",
+                                style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${evaluation.reason} · ${evaluation.untilLabel}",
-                                style = MaterialTheme.typography.bodyMedium
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = heroContentColor.copy(alpha = 0.85f)
                             )
                         }
                         Switch(
@@ -265,108 +358,279 @@ private fun HomeTab(
                             onCheckedChange = onToggleMaster
                         )
                     }
+
                     state.nextWeekShift?.let { next ->
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
+                        HorizontalDivider(color = heroContentColor.copy(alpha = 0.18f))
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Queued for Monday: Shift ${next.label} (${next.startTime}–${next.endTime})",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Shift Selector Card
+        item {
+            ElevatedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.elevatedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        text = "Active Shift",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Alerts are allowed during your shift window and muted off-duty.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ShiftType.entries.forEach { shift ->
+                            val selected = state.currentShift == shift
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectShift(shift) },
+                                label = {
+                                    Text(
+                                        text = "${shift.label}  ${shift.startTime}–${shift.endTime}",
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                        )
+                                    }
+                                } else null,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    FilledTonalButton(
+                        onClick = { onToggleCompOff(compOffActive) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
                         Text(
-                            text = "Queued for Monday: ${next.label}",
-                            style = MaterialTheme.typography.labelLarge
+                            text = if (compOffActive) "End Comp-Off Override" else "Start 8h Comp-Off Override"
                         )
                     }
                 }
             }
         }
 
+        // 3. System Health / Access Card
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Shift", style = MaterialTheme.typography.titleMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShiftType.entries.forEach { shift ->
-                            FilterChip(
-                                selected = state.currentShift == shift,
-                                onClick = { onSelectShift(shift) },
-                                label = { Text(shift.label) }
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (listenerEnabled) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.errorContainer
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (listenerEnabled) Icons.Default.Check else Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (listenerEnabled) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = if (listenerEnabled) "Notification Listener Active" else "Notification Access Needed",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = if (listenerEnabled) "Ready to intercept work alerts" else "Enable ShiftMute in system settings",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = { onToggleCompOff(compOffActive) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(if (compOffActive) "End Comp-Off Override" else "Comp-Off Override (8h)")
-                    }
-                }
-            }
-        }
 
-        item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (listenerEnabled) "Listener: Active" else "Listener: Disabled",
-                        style = MaterialTheme.typography.titleMedium
-                    )
                     Button(
                         onClick = onOpenListenerSettings,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp)
                     ) {
-                        Text("Notification Access Settings")
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Open Access Settings")
                     }
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onRequestPostNotifications,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Alert Perm")
+                            Text("Alert Perm", maxLines = 1)
                         }
-                        OutlinedButton(
+                        FilledTonalButton(
                             onClick = onTestSaturdayReminder,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp)
                         ) {
-                            Text("Test Sat 6PM")
+                            Text("Test Sat 6PM", maxLines = 1)
                         }
                     }
                 }
             }
         }
 
+        // 4. Watched Apps Section
         item {
-            Text(
-                text = "Watched Apps (${targetApps.size})",
-                style = MaterialTheme.typography.titleMedium
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Watched Apps",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer
+                ) {
+                    Text(
+                        text = "${targetApps.size}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
         }
 
         if (targetApps.isEmpty()) {
             item {
-                Text(
-                    text = "No Microsoft or Telegram packages installed on this emulator.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        } else {
-            items(targetApps, key = { it.packageName }) { app ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Text(app.appName, fontWeight = FontWeight.Medium)
+                OutlinedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(
-                            text = app.packageName,
+                            text = "No target apps detected",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Install Microsoft or Telegram apps on this device to watch them automatically.",
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
+        } else {
+            items(targetApps, key = { it.packageName }) { app ->
+                ElevatedCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.elevatedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = app.appName.take(1).uppercase(),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = app.appName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = app.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
+
+        item { Spacer(modifier = Modifier.height(8.dp)) }
     }
 }
 
@@ -381,48 +645,112 @@ private fun HistoryTab(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Muted (12h)", style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = "Last 12 Hours (${logs.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
             TextButton(onClick = onClear, enabled = logs.isNotEmpty()) {
-                Text("Clear")
+                Text("Clear All")
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
 
         if (logs.isEmpty()) {
-            Text(
-                text = "No muted alerts in the last 12 hours.",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Notifications,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "All quiet here",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Muted work notifications from the past 12 hours will appear here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(logs, key = { it.id }) { item ->
                     val timeStr = Instant.ofEpochMilli(item.postedAtEpochMs)
                         .atZone(ZoneId.systemDefault())
                         .toLocalTime()
                         .format(formatter)
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp)) {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.elevatedCardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(item.appLabel.ifBlank { item.packageName }, fontWeight = FontWeight.SemiBold)
-                                Text(timeStr, style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    text = item.appLabel.ifBlank { item.packageName },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Text(
+                                        text = timeStr,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
                             if (item.title.isNotBlank()) {
-                                Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
                             }
                             if (item.text.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = item.text,
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -435,7 +763,7 @@ private fun HistoryTab(
     }
 }
 
-private fun isNotificationListenerEnabled(context: android.content.Context): Boolean {
+private fun isNotificationListenerEnabled(context: Context): Boolean {
     val enabled = Settings.Secure.getString(
         context.contentResolver,
         "enabled_notification_listeners"
@@ -443,10 +771,10 @@ private fun isNotificationListenerEnabled(context: android.content.Context): Boo
     return enabled.contains(context.packageName)
 }
 
-private fun logFile(context: android.content.Context): File =
+private fun logFile(context: Context): File =
     File(context.filesDir, "muted_notifications_v1.json")
 
-private fun loadMutedLogs(context: android.content.Context): List<MutedNotificationEntry> {
+private fun loadMutedLogs(context: Context): List<MutedNotificationEntry> {
     val file = logFile(context)
     if (!file.exists()) return emptyList()
     val cutoff = System.currentTimeMillis() - (12L * 60L * 60L * 1000L)
@@ -474,7 +802,7 @@ private fun loadMutedLogs(context: android.content.Context): List<MutedNotificat
     }
 }
 
-private fun clearMutedLogs(context: android.content.Context) {
+private fun clearMutedLogs(context: Context) {
     val file = logFile(context)
     if (file.exists()) {
         file.writeText("[]")
