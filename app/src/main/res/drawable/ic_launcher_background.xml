@@ -1,28 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- Clean diagonal slash -->
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="4.5"
-        android:strokeLineCap="round"
-        android:pathData="M35,35L73,73" />
-
-    <!-- Bell clapper -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,75c2.76,0 5,-2.24 5,-5h-10c0,2.76 2.24,5 5,5z" />
-
-    <!-- Top-right bell dome -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,32c-2.6,0 -5.06,0.68 -7.18,1.87l24.31,24.31L70,56.5V47c0,-8.28 -6.72,-15 -16,-15z" />
-
-    <!-- Bottom-left bell body -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M38,47v9.5l-4,5.5v3h29.5L40.3,41.8C38.85,43.35 38,45.12 38,47z" />
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M0,0H1024V1024H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="992"
+                android:endY="992"
+                android:startX="32"
+                android:startY="32"
+                android:type="linear">
+                <item
+                    android:color="#FF100B1B"
+                    android:offset="0" />
+                <item
+                    android:color="#FF090612"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>
