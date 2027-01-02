@@ -1,4 +1,8 @@
 *.iml
+/app/release/
+*.jks
+*.keystore
+keystore.properties
 .gradle
 /local.properties
 /.idea/*
